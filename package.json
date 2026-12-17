@@ -1,0 +1,38 @@
+{
+  "name": "dsh-termcode",
+  "version": "0.1.0",
+  "description": "OpenCode terminal UI for a local DeepSeek Harness Web Host",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VectorWang2015/dsh-termcode.git"
+  },
+  "homepage": "https://github.com/VectorWang2015/dsh-termcode#readme",
+  "bugs": { "url": "https://github.com/VectorWang2015/dsh-termcode/issues" },
+  "type": "module",
+  "engines": { "node": ">=24.9.0" },
+  "os": ["linux"],
+  "cpu": ["x64"],
+  "bin": {
+    "dtc": "bin/dtc.mjs",
+    "dsh-termcode": "bin/dtc.mjs",
+    "dtu-oc": "bin/dtc.mjs"
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "files": [
+    "/*.mjs",
+    "/*.tsx",
+    "!/*.test.mjs",
+    "!/*.test.tsx",
+    "native-tools/*.mjs",
+    "native-tools/opencode",
+    "native-tools/setup.sh",
+    "vendor/neotui",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "README*",
+    "bin"
+  ]
+}

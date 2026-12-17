@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+tools=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+cli="$tools/../native/packages/cli"
+preload="$cli/node_modules/@opentui/solid/scripts/preload.js"
+if [ ! -x "$tools/bun" ] || [ ! -f "$preload" ] || [ ! -f "$cli/src/index.ts" ]; then
+  echo 'OpenCode is not ready. Run native-tools/setup.sh (use --reinstall for an existing installation).' >&2
+  exit 1
+fi
+export OPENCODE_DISABLE_AUTOUPDATE=1
+exec "$tools/bun" --no-env-file --no-install --define 'OPENCODE_VERSION:"2.4.4"' --define 'OPENCODE_CHANNEL:"latest"' --preload "$preload" "$cli/src/index.ts" "$@"
