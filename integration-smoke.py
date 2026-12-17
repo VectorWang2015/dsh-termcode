@@ -55,6 +55,7 @@ def drive(home,base,token):
         os.write(m,b'run-this');pump(.2);os.write(m,b'\r');pump(1.5)
         assert len(main_requests)==3,screen()[-800:]
         assert 'DSH_SKILL_BODY_CHECK' in json.dumps(main_requests[-1]),screen()[-800:]
+        assert 'Switched agent to Build' not in screen() and 'Switched model to DeepSeek Harness' not in screen()
         print('Skill picker -> /check-demo run-this -> DSH injected skill body OK')
         out.clear()
         os.write(m,b'\x03');pump(.25);os.write(m,b'\x03');pump(6,'Continue')

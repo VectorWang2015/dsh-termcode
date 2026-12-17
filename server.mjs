@@ -117,12 +117,12 @@ export async function startServer({ client, cwd = process.cwd(), remember }) {
       if (await settings.handle(context)) return
       const selection = /^\/api\/session\/(ses_[\w-]+)\/(model|agent)$/.exec(path)
       if (req.method === 'POST' && selection) {
-        const [, sessionID, key] = selection
+        const key = selection[2]
         const value = body[key]
         if (key === 'model' ? value?.providerID !== model.providerID || value.id !== model.id : value !== 'build') {
           return json({ error: 'Unavailable selection' }, 400)
         }
-        emit({ type: `session.${key}.selected`, data: { sessionID, [key]: value } })
+        // OpenCode resubmits these fixed placeholders before prompts. Only DSH controls change real selections.
         return json(null, 204)
       }
       if (req.method === 'GET' && /^\/api\/experimental\/session\/ses_[\w-]+\/terminal$/.test(path)) return json([])
