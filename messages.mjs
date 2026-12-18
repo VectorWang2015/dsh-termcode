@@ -8,6 +8,16 @@ const tokens = {input:0,output:0,reasoning:0,cache:{read:0,write:0}}
 const textOf = content => typeof content === 'string' ? content : (content ?? []).filter(p=>p.type==='text').map(p=>p.text).join('\n')
 const created = e => Number.isFinite(e.time) ? e.time : Date.now()
 const msgID = e => `msg_${e.seq ?? randomUUID()}`
+// Only expose producer names, never the injected text, instructions or source metadata.
+function contextNotice(e) {
+  const source = (e.data.message ?? e.data).source
+  if (e.surfaceOp !== 'append' || typeof source?.kind !== 'string' ||
+      !/^[a-z][a-z0-9-]{0,63}$/.test(source.kind) ||
+      ['user','compaction','compaction-checkpoint','goal','subagent-report','subagent-settled'].includes(source.kind)) return
+  const label = source.kind === 'skill-invocation' && /^[a-z0-9-]{1,80}$/.test(source.name ?? '')
+    ? `加载技能 · ${source.name}` : `上下文注入 · ${source.kind}`
+  return {type:'synthetic',id:msgID(e),description:label,text:label,time:{created:created(e)}}
+}
 function user(e) {
   const m=e.data.message ?? e.data
   if (m.source?.kind!=='user') return
@@ -123,7 +133,7 @@ function historyRows(events,calls) {
   const rows=[]
   for (const e of events) {
     if(e.type==='user/message') {
-      const row=user(e);if(row) rows.push(row)
+      const row=user(e) ?? contextNotice(e);if(row) rows.push(row)
     } else if(e.type==='assistant/message') {
       const text=textOf(e.data.message?.content)
       if(text) rows.push(assistant(text,msgID(e),created(e)))
@@ -178,6 +188,11 @@ function makeStream(sid,emit) {
     const d=e.data ?? {}
     if(e.type==='turn/start') start()
     if(e.type==='user/message') {
+      const notice=contextNotice(e)
+      if (notice) {
+        send('synthetic',{description:notice.description,text:notice.text},{created:notice.time.created})
+        return
+      }
       const row=user(e);if(!row) return
       const id=(d.message??d).source?.rpcId
       const inboxID=pending.has(id)?id:row.id

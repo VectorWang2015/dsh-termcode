@@ -58,7 +58,7 @@ For the last example, set `DSH_SESSION_ID` to the **original session ID from DSH
 | Pick a model | `/models` also offers reasoning effort where supported. DSH may save the model as its default. |
 | Use a skill | In a session, `/skills` inserts a skill name. Complete the prompt and send it. |
 | Run a Host command | In a session, `/dsh` lists available commands. Check the command and arguments before confirming. |
-| Inspect tool activity | Open an activity summary, then select a tool row for a bounded preview of arguments and results. |
+| Inspect tool activity | DSH tools appear individually as they start. Click a row for a bounded preview of arguments and results. Context notices show the source, not the injected text. |
 
 ## Limits and security
 

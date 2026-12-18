@@ -65,7 +65,11 @@ def drive(home,base,token):
         assert 'DSH TermCode' in screen() and command and command[2]==port, summary[-380:]
         assert 'opencode -s' not in screen() and 'ses_session-' not in summary
         out.clear();app=cli('-s',command[1],'--attach',port);pump(12,'SteeredReply')
+        # Additional context notices can put the first turn above the fold.
+        if 'BridgeQuestion' not in screen():
+            os.write(m,b'\x1b[5~');pump(4,'BridgeQuestion')
         assert 'BridgeQuestion' in screen()
+        assert 'time-context' in screen(),screen()[-1600:]
         print('DSH TermCode → Continue dtc -s <raw ID> → original conversation OK')
     finally:
         release.set()

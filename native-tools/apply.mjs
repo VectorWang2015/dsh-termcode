@@ -85,3 +85,33 @@ inject(tabs, '    const status = (sessionID: string) => {', `    // Recheck acti
     })
     const status = (sessionID: string) => {`)
 inject(picker, '    return projectName(project) ?? ""', '    return path.basename(pickerLocation().directory) || projectName(project) || "/"')
+
+// Keep DSH calls visible as individual, expandable rows in both history and live updates.
+inject('routes/session/grouping/session.ts',
+  'if (part.type === "tool" && part.name.toLowerCase() === "question") return []',
+  'if (part.type === "tool" && (part.name.startsWith("dsh.") || part.name.toLowerCase() === "question")) return []')
+const sessionView = 'routes/session/index.tsx'
+inject(sessionView, 'function GenericTool(props: ToolProps) {', `function GenericTool(props: ToolProps) {
+  const summary = createMemo(() => genericToolSummary(props.tool, props.input))`)
+inject(sessionView, '        pending={props.tool}\n        spinner={loading()}', '        pending={summary()}\n        spinner={loading()}')
+inject(sessionView, '        {genericToolSummary(props.tool, props.input)}', '        {summary()}')
+inject(sessionView, 'export function genericToolSummary(tool: string, input: Record<string, unknown>) {', `export function genericToolSummary(tool: string, input: Record<string, unknown>) {
+  if (tool.startsWith("dsh.")) {
+    const name = tool.slice(4)
+    const labels = new Map([
+      ["bash", "运行命令"], ["pwsh", "运行命令"], ["read", "读取文件"], ["write", "写入文件"],
+      ["edit", "编辑文件"], ["grep", "搜索内容"], ["glob", "查找文件"], ["read_image", "查看图片"],
+      ["web_search", "搜索网页"], ["web_fetch", "读取网页"], ["skill", "加载技能"],
+      ["subagent", "启动子代理"], ["subagent_fork", "启动子代理"], ["todo_write", "更新任务"],
+      ["job_output", "读取任务输出"], ["browser_click", "点击页面"], ["browser_navigate", "打开网页"],
+    ])
+    const title = labels.get(name) ?? name
+    const args = input.arguments
+    if (!args || typeof args !== "object") return title
+    const fields = args as Record<string, unknown>
+    const hints = [fields.description, fields.file_path, fields.pattern, fields.name, fields.path, fields.label]
+    const hint = hints.find((s): s is string => typeof s === 'string' && !!s.trim() && !s.includes('[redacted]'))
+    if (!hint) return title
+    const line = stripAnsi(hint).trim().split('\\n',1)[0].replace(/[\\p{Cc}\\p{Cf}]/gu, ' ').replace(/\\s+/g,' ')
+    return title + ' · ' + Locale.truncateWidth(line, 76)
+  }`)

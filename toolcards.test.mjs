@@ -82,3 +82,19 @@ test('results after opening history update the existing tool; interruption settl
   assert.equal(frames[2].type,'session.tool.failed')
   assert.equal(frames[2].data.id,rows[0].content[0].id)
 })
+
+test('injected context shows only its source in history and live updates, once per event', async t => {
+  const {frames,send}=await stream(t)
+  const events=['time-context','skill-invocation','agent-instructions'].map((kind,i)=>({
+    type:'user/message',seq:i+1,time:100+i,surfaceOp:'append',
+    data:{source:{kind,name:'check-demo',sections:[{text:'private-section'}]},content:[{type:'text',text:'private-body'}]},
+  }))
+  events.push({...events[0],seq:4,surfaceOp:'replace'})
+  for(const event of events){send(event);send(event)}
+  const expected=['上下文注入 · time-context','加载技能 · check-demo','上下文注入 · agent-instructions']
+  const history=transcript(events)
+  assert.deepEqual(history.map(row=>row.description),expected)
+  assert.deepEqual(frames.map(frame=>frame.data.description),expected)
+  assert.ok(frames.every(frame=>frame.type==='session.synthetic'))
+  assert.doesNotMatch(JSON.stringify({history,frames}),/private-section|private-body/)
+})
