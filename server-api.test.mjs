@@ -17,6 +17,10 @@ test('native adapter isolates loopback access, sends SSE and tears down live str
   const models = await (await get('/model')).json()
   assert.equal(models.location.directory, '/mock')
   assert.equal(models.data[0].providerID, 'dsh')
+  for (const path of ['/location','/model','/agent','/provider']) {
+    const result = await (await get(`${path}?location%5Bdirectory%5D=%2Fother`)).json()
+    assert.equal((result.location ?? result).directory, '/other')
+  }
   const stream = await get('/event')
   const reader = stream.body.getReader()
   const decoder = new TextDecoder()

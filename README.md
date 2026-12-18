@@ -43,7 +43,7 @@ For the last example, set `DSH_SESSION_ID` to the **original session ID from DSH
 
 `--attach` accepts a port or a loopback URL such as `http://127.0.0.1:3080`. At the hidden prompt, paste the launch URL or token issued by that DSH Web Host. This is **not** a model provider API key. For non-interactive authentication, supply the token through `DSH_TUI_TOKEN` in the launch environment only. If authentication fails, check the port and use the current credentials for that Host.
 
-**Session missing?** TermCode matches the selected directory against the DSH workspace path, falling back to the session's working directory for an ungrouped session. A subdirectory is not a match. Open the workspace root and try **Ctrl+P → Switch session**. New UI aliases last only for the current process.
+**Session missing?** Open **Ctrl+P → Switch session** and press **Ctrl+A** to toggle between the current workspace and all workspaces. Search by title, session ID, or workspace name. Archived sessions and subagents are excluded. Selecting a session keeps its original DSH workspace; new UI aliases last only for the current process.
 
 ## Work in the terminal
 

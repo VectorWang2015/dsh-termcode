@@ -47,4 +47,6 @@ jobs:
           python3 server-smoke.py
           python3 rename-smoke.py
           python3 ui-smoke.py
+          python3 image-smoke.py
+          python3 scope-smoke.py
           SH

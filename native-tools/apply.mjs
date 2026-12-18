@@ -24,3 +24,31 @@ inject('routes/session/index.tsx', '<Show when={ctx.terminal.width >= 28}>\n    
 await import("./commands.mjs")
 
 ;(await import("./exit.mjs")).applyExitPatch()
+
+const picker = 'component/dialog-session-list.tsx'
+inject(picker, 'initial: { allProjects: config.tabs?.scope !== "cwd" }', 'initial: { allProjects: false }')
+const listSource = readFileSync(root + picker,'utf8')
+if (!listSource.includes('/api/dsh/sessions')) {
+  const start = listSource.indexOf('        if (!data.location.info(location))')
+  const end = listSource.indexOf('        return { query, allProjects, sessions, error: undefined }',start)
+  if (start < 0 || end < start) throw Error('Unexpected session picker source')
+  inject(picker,listSource.slice(start,end),`        const url = new URL('/api/dsh/sessions',client.url)
+        url.searchParams.set('scope',allProjects ? 'all' : 'current')
+        url.searchParams.set('search',query)
+        if (route.data.type === 'session') url.searchParams.set('current',route.data.sessionID)
+        const response = await fetch(url,{headers:client.headers,redirect:'error'})
+        if (!response.ok) throw Error('Unable to list sessions')
+        const sessions: SessionInfo[] = (await response.json()).data
+`)
+}
+inject(picker,'        footer,\n        bg: deleting',`        footer: allProjects() ? Locale.truncate(path.basename((session as SessionInfo & {workspaceLabel:string}).workspaceLabel || directory) || '/', 25) : undefined,
+        bg: deleting`)
+inject(picker,'      onSelect={(option) => {\n        const selected = sessions().find((session) => session.id === option.value)\n        if (selected) activeLocation.set(selected.location)',`      onSelect={async (option) => {
+        const selected = sessions().find((session) => session.id === option.value)
+        if (!selected || searchResults.loading) return
+        const ok = await fetch(new URL('/api/dsh/visit',client.url), {
+          method:'POST',headers:{...client.headers,'Content-Type':'application/json'},redirect:'error',
+          body:JSON.stringify({sessionID:selected.id,directory:selected.location.directory}),
+        }).then(r=>r.ok).catch(()=>false)
+        if (!ok) return toast.show({variant:'error',message:'会话已移动或不可用，请刷新列表'})
+        activeLocation.set(selected.location)`)

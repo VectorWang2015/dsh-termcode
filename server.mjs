@@ -92,6 +92,11 @@ export async function startServer({ client, cwd = process.cwd(), remember }) {
       const url = new URL(req.url, 'http://127.0.0.1')
       const path = url.pathname
       if (req.method === 'GET') {
+        // OpenCode keys catalogs by the selected session's location, not the launch directory.
+        const target = url.searchParams.get('location[directory]')
+        const location = target && target !== directory && target.startsWith('/')
+          ? { directory: target, project: { ...project, directory: target, canonical: target } }
+          : { directory, project }
         if (path === '/api/dsh/summary') {
           const data = await summary(url.searchParams.get('sessionID'))
           return json(data, data ? 200 : 404)

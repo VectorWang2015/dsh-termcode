@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { connectDSH } from './dsh.mjs'
+import { visitSession, dshID } from './sessions.mjs'
 import { startServer } from './server.mjs'
 
 const { values } = parseArgs({ options: {
@@ -32,10 +33,15 @@ try {
   home = await mkdtemp(join(tmpdir(), 'dsh-termcode-'))
   const aliasFile = join(home, 'session-map.json')
   const aliases = Object.create(null)
-  server = await startServer({ client, cwd, remember(uiID, rawID) {
+  function remember(uiID, rawID) {
     aliases[uiID] = rawID
     writeFileSync(aliasFile, JSON.stringify(aliases), {mode: 0o600})
-  } })
+  }
+  if (values.session) {
+    if (!await visitSession(client,values.session)) throw new Error('Session unavailable')
+    remember(values.session,dshID(values.session))
+  }
+  server = await startServer({client,cwd,remember})
   const env = { HOME: home, OPENCODE_PASSWORD: server.password, OPENCODE_DISABLE_AUTOUPDATE: '1' }
   env.DSH_TERMCODE_ALIAS_FILE = aliasFile
   env.DSH_TERMCODE_PORT = new URL(values.base).port || '80'

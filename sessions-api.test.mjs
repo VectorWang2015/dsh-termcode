@@ -78,3 +78,33 @@ test('optimistic OpenCode ID survives creation, lookup, rename, list and interru
   assert.equal(events[0].data.sessionID, id)
   assert.deepEqual(events[1], { type: 'session.renamed', data: { sessionID: id, title: 'Renamed' } })
 })
+
+test('Ctrl+A shows all workspaces without the old 50-row limit; only visiting opens a session', async () => {
+  const {client,request}=fixture()
+  const rows=await client.list()
+  for(let n=0;n<65;n++)rows.push({sessionId:`s${n}`,cwd:'/project-other',title:`Note ${n}`})
+  rows.push({sessionId:'child',cwd:'/project-other',origin:'subagent'})
+  const picker=async(scope,current='',search='')=>{
+    let result
+    await handleSession({req:{method:'GET'},client,location:{directory:client.cwd,project:{id:'project'}},
+      url:new URL(`http://local/api/dsh/sessions?scope=${scope}&current=${current}&search=${search}`),json:v=>{result=v.data}})
+    return result
+  }
+  assert.equal((await picker('current')).length,2)
+  assert.equal((await picker('all')).length,69)
+  assert.equal((await picker('all','','Note')).length,65)
+  assert.equal((await request('GET','/ses_outside')).status,404)
+  const visit=async directory=>{
+    let status
+    await handleSession({req:{method:'POST'},client,url:new URL('http://local/api/dsh/visit'),
+      body:{sessionID:'ses_outside',directory},json:(_,code)=>{status=code}})
+    return status
+  }
+  assert.equal(await visit('/wrong'),409)
+  assert.equal(await visit('/project-other'),204)
+  assert.equal((await request('GET','/ses_outside')).value.data.location.directory,'/project-other')
+  assert.equal((await picker('current','ses_outside')).length,66)
+  assert.equal((await request('GET','/ses_s1')).status,404)
+  rows.find(r=>r.sessionId==='outside').workspace.path='/moved'
+  assert.equal((await request('GET','/ses_outside')).status,404)
+})

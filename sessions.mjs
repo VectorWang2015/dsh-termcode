@@ -15,6 +15,26 @@ function sameDirectory(path, cwd) {
   return typeof path === 'string' && isAbsolute(path) && resolve(path) === resolve(cwd)
 }
 
+const opened = new WeakMap()
+function directoryOf(row) {
+  const path = row.workspace?.path ?? row.cwd
+  return typeof path === 'string' && isAbsolute(path) ? resolve(path) : undefined
+}
+
+function visibleRoot(row) {
+  return row.sessionId && !row.archived && !row.parentSessionId && row.origin !== 'subagent'
+}
+
+// Listing titles does not admit a different workspace for prompts or approvals.
+export async function visitSession(client, session, expectedDirectory) {
+  const id = dshID(session)
+  const row = id && (await client.list()).find(item => item.sessionId === id && visibleRoot(item))
+  if (!row || (expectedDirectory !== undefined && (directoryOf(row) ?? client.cwd) !== expectedDirectory)) return false
+  if (!opened.has(client)) opened.set(client,new Map())
+  opened.get(client).set(id,directoryOf(row))
+  return true
+}
+
 async function localSessions(client) {
   return (await client.list()).filter(row => row.sessionId && sameDirectory(row.workspace?.path ?? row.cwd, client.cwd))
 }
@@ -22,14 +42,17 @@ async function localSessions(client) {
 export async function findSession(client, id) {
   const rawID = dshID(id)
   if (!rawID) return undefined
-  return (await localSessions(client)).find(row => row.sessionId === rawID)
+  const row = (await client.list()).find(row => row.sessionId === rawID)
+  if (!row) return
+  if (sameDirectory(directoryOf(row),client.cwd)) return row
+  if (visibleRoot(row) && opened.get(client)?.has(rawID) && opened.get(client).get(rawID) === directoryOf(row)) return row
 }
 
 export function sessionInfo(raw, location) {
   const updated = raw.updatedAt ?? raw.createdAt ?? 0
   return {
     id: sessionID(raw.sessionId), projectID: location.project.id,
-    location: { directory: location.directory },
+    location: { directory: directoryOf(raw) ?? location.directory },
     title: raw.projections?.values?.title || raw.title || (raw.blank ? 'New session' : raw.sessionId),
     ...(raw.parentSessionId ? { parentID: sessionID(raw.parentSessionId) } : {}),
     cost: 0, tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
@@ -94,6 +117,26 @@ async function createSession({ client, location, body = {}, emit, json, settings
 export async function handleSession(ctx) {
   const { req: { method }, url, body, client, emit, json, location } = ctx
   const path = url.pathname
+  if (path === '/api/dsh/sessions' && method === 'GET') {
+    const all = url.searchParams.get('scope') === 'all'
+    const query = (url.searchParams.get('search') || '').trim().toLowerCase()
+    const rows = (await client.list()).filter(visibleRoot)
+    const active = rows.find(row => row.sessionId === dshID(url.searchParams.get('current')))
+    const cwd = active ? directoryOf(active) : client.cwd
+    const data = rows.filter(row => all || directoryOf(row) === cwd)
+      .map(row => ({...sessionInfo(row,location), workspaceLabel:row.workspace?.title || directoryOf(row) || '未分组'}))
+      .filter(row => !query || [row.title,row.id,row.workspaceLabel].some(s => s.toLowerCase().includes(query)))
+      .sort((a,b) => b.time.updated - a.time.updated || a.id.localeCompare(b.id))
+    json({data})
+    return true
+  }
+  if (path === '/api/dsh/visit' && method === 'POST') {
+    if (typeof body?.directory === 'string' && await visitSession(client, body.sessionID, body.directory)) {
+      ctx.remember?.(body.sessionID,dshID(body.sessionID))
+      json(null,204)
+    } else json({message:'Session has moved or is no longer available'},409)
+    return true
+  }
   if (path === '/api/session' && method === 'GET') {
     json(listPage(await localSessions(client), location, url.searchParams))
     return true
