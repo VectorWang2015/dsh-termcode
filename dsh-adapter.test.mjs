@@ -91,15 +91,16 @@ test('fresh state decides steer/queue; no speculative prompt after a failed read
   const client = await connect()
   t.after(() => client.close())
   await client.prompt('s', 'busy', 'r1')
+  await client.prompt('s', 'after this turn', 'r2', [], true)
   host.running = false
   await client.prompt('s', 'idle')
   host.fail = 'session/state'
   await assert.rejects(client.prompt('s', 'no'), /fixture/)
   const sent = calls.filter(call => call.method === 'session/prompt').map(call => call.args.request)
-  assert.deepEqual(sent.map(x => x.mode), ['steer', 'queue'])
+  assert.deepEqual(sent.map(x => x.mode), ['steer', 'queue', 'queue'])
   assert.deepEqual(sent[0].content, [{ type: 'text', text: 'busy' }])
   assert.equal(sent[0].requestId, 'r1')
-  assert.ok(sent[1].requestId)
+  assert.ok(sent[2].requestId)
 })
 
 test('pending decisions survive startup; live frames, switching, unsubscribing, and reconnect use one mux', async () => {

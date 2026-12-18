@@ -92,3 +92,12 @@ test('hidden prompt never echoes user input and restores terminal mode on cancel
     assert.doesNotMatch(output.read().toString(), /fake-123/)
   }
 })
+
+test('session commands reject unsafe or ambiguous input before connecting', () => {
+  assert.match(run(['send', '--help'], { MISSING: '1' }).stdout, /--queue/)
+  for (const args of [['send','s','  '],['send','s','-','--token-stdin'],['ls','--attach','http://example.org:3080'],['send','s','message','--token=fake-123']]) {
+    const result = run(args, { MISSING:'1', DSH_TUI_TOKEN:'fake-123' })
+    assert.equal(result.status,1)
+    assert.doesNotMatch(result.stderr,/fake-123|dtc setup/)
+  }
+})

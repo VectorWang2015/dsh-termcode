@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -143,13 +145,24 @@ test('isolated rc.5 Web Host with a loopback model: session lifecycle, streaming
       })
     })
   }
-  const first = crypto.randomUUID(), second = crypto.randomUUID()
+  async function cli(args, input, viaStdin=false) {
+    const env = { HOME:home, ...(viaStdin ? {} : {DSH_TUI_TOKEN:token}) }
+    const task=promisify(execFile)(process.execPath,[fileURLToPath(new URL('./bin/dtc.mjs',import.meta.url)),...args,'--attach',String(port),'--json'],{env,cwd:home,timeout:10000})
+    task.child.stdin.end(input)
+    const {stdout,stderr}=await task
+    assert.ok(!stdout.includes(token) && !stderr.includes(token))
+    return JSON.parse(stdout)
+  }
+  const listed = await cli(['ls','--token-stdin'],token,true)
+  assert.equal(listed[0].id,sessionId)
+  const first = crypto.randomUUID()
   assert.deepEqual(await client.prompt(sessionId, 'initial message', first), { accepted: true })
   const live = await waitFor(f => f.event?.data?.chunk?.text === 'First answer')
   t.diagnostic(JSON.stringify(live))
   assert.equal(live.event.type, 'assistant/chunk')
   assert.equal(live.event.data.chunk.type, 'text-delta')
-  assert.deepEqual(await client.prompt(sessionId, 'steering message', second), { accepted: true })
+  const {requestId:second,accepted}=await cli(['send',sessionId,'-'],'steering message')
+  assert.equal(accepted,true)
   const queued = await waitFor(f => f.type === 'session/queue' && f.items.some(item => item.rpcId === second))
   t.diagnostic(JSON.stringify(queued))
   assert.equal(queued.items.find(item => item.rpcId === second).placement, 'steering')

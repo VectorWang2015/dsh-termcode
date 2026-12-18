@@ -45,6 +45,18 @@ For the last example, set `DSH_SESSION_ID` to the **original session ID from DSH
 
 **Session missing?** Open **Ctrl+P → Switch session** and press **Ctrl+A** to toggle between the current workspace and all workspaces. Search by title, session ID, or workspace name. Archived sessions and subagents are excluded. Selecting a session keeps its original DSH workspace; new UI aliases last only for the current process.
 
+## Send a message without launching the TUI
+
+`dtc ls` lists non-archived root sessions across workspaces. Use the full ID, not a title or prefix. These commands require Node and a running Host, not `dtc setup`.
+
+```sh
+dtc ls --json
+dtc send "$DSH_SESSION_ID" "Please report your progress" --queue --json
+printf '%s\n' 'Review the latest changes' | dtc send "$DSH_SESSION_ID" -
+```
+
+For automation supply `DSH_TUI_TOKEN` in the process environment, or pipe the token or launch URL to `--token-stdin` instead of piping a message. Do not pass tokens as arguments. `send` starts an idle session or steers an active one; `--queue` waits in the target inbox for its next turn. The CLI exits after admission, not completion. The `[dtc send …]` prefix marks forwarded text, not a verified sender. The Host treats this as a user prompt, which can trigger tools and model usage. Only grant trusted callers access to the Host token.
+
 ## Work in the terminal
 
 | Action | How |

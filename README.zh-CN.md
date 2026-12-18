@@ -45,6 +45,18 @@ dtc -s "$DSH_SESSION_ID" --cwd "$PWD"    # 恢复当前工作区的会话
 
 **找不到会话？** 打开 **Ctrl+P → Switch session**，按 **Ctrl+A** 在当前工作区与全部工作区间切换。可按标题、会话 ID 或工作区名称搜索。列表不含已归档会话和子代理；打开其他工作区的会话不会移动它。新会话的界面别名仅在当前进程有效。
 
+## 无需启动 TUI，直接给会话发消息
+
+`dtc ls` 列出各工作区未归档的根会话。请使用完整 ID，不用标题或短前缀。这两个命令只需 Node 和已启动的 Host，无需 `dtc setup`。
+
+```sh
+dtc ls --json
+dtc send "$DSH_SESSION_ID" "Please report your progress" --queue --json
+printf '%s\n' 'Review the latest changes' | dtc send "$DSH_SESSION_ID" -
+```
+
+自动化时通过环境变量 `DSH_TUI_TOKEN` 提供认证，或加 `--token-stdin` 从标准输入读取令牌或启动链接（不能同时从标准输入读取消息）。不要把令牌放到命令行参数里。目标空闲时发起新一轮，忙时默认插话；`--queue` 则让目标在下一轮处理。命令在 Host 确认接收后退出，不等待执行完成。`[dtc send …]` 是转发标记，不是经过验证的发信人身份。Host 按用户提示处理，可能调用模型和工具，只向可信调用方提供 Host 令牌。
+
 ## 终端操作
 
 | 目的 | 操作 |
