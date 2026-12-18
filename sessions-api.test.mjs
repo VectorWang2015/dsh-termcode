@@ -102,9 +102,12 @@ test('Ctrl+A shows all workspaces without the old 50-row limit; only visiting op
   }
   assert.equal(await visit('/wrong'),409)
   assert.equal(await visit('/project-other'),204)
+  assert.equal((await request('GET','/active')).value.data.ses_outside.type,'running')
   assert.equal((await request('GET','/ses_outside')).value.data.location.directory,'/project-other')
   assert.equal((await picker('current','ses_outside')).length,66)
   assert.equal((await request('GET','/ses_s1')).status,404)
+  rows.find(r=>r.sessionId==='outside').running=false
+  assert.equal((await request('GET','/active')).value.data.ses_outside,undefined)
   rows.find(r=>r.sessionId==='outside').workspace.path='/moved'
   assert.equal((await request('GET','/ses_outside')).status,404)
 })

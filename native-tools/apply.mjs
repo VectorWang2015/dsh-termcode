@@ -52,3 +52,36 @@ inject(picker,'      onSelect={(option) => {\n        const selected = sessions(
         }).then(r=>r.ok).catch(()=>false)
         if (!ok) return toast.show({variant:'error',message:'会话已移动或不可用，请刷新列表'})
         activeLocation.set(selected.location)`)
+
+// A single DSH follow subscription cannot deliver turn/end to every background tab.
+const tabs = 'context/session-tabs.tsx'
+inject(tabs, `        // Parked synthetic context (user shells, plan reminders) stays pending without execution; only work counts as busy.
+        busy: members.some(
+          (id) =>
+            data.session.status(id) === "running" ||
+            data.session.pending.list(id).some((item) => item.type !== "synthetic"),
+        ),`, `        // Pending input is not an executing DSH turn.
+        busy: data.session.status(session) === "running",`)
+inject(tabs, '    const status = (sessionID: string) => {', `    // Recheck active tabs together. Ignore late snapshots after a tab or lifecycle transition.
+    createEffect(() => {
+      const ids = state().tabs.map(tab => tab.sessionID)
+      const running = ids.filter(id => data.session.status(id) === "running")
+      if (!ids.length || client.connection.status() !== 'connected') return
+      let disposed = false
+      let timer: ReturnType<typeof setTimeout>
+      const check = async () => {
+        const snapshot = await client.api.session.active().catch(() => undefined)
+        if (disposed) return
+        if (snapshot) {
+          for (const id of ids) {
+            const status = Object.hasOwn(snapshot, id) ? 'running' : 'idle'
+            if (status !== data.session.status(id)) data.session.setStatus(id, status)
+          }
+        }
+        if (!disposed && running.length) timer = setTimeout(check, 2000)
+      }
+      timer = setTimeout(check, 350)
+      onCleanup(() => { disposed = true; clearTimeout(timer) })
+    })
+    const status = (sessionID: string) => {`)
+inject(picker, '    return projectName(project) ?? ""', '    return path.basename(pickerLocation().directory) || projectName(project) || "/"')

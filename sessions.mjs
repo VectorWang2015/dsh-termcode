@@ -39,13 +39,17 @@ async function localSessions(client) {
   return (await client.list()).filter(row => row.sessionId && sameDirectory(row.workspace?.path ?? row.cwd, client.cwd))
 }
 
+function accessible(client, row) {
+  if (sameDirectory(directoryOf(row),client.cwd)) return true
+  const visits = opened.get(client)
+  return visibleRoot(row) && visits?.has(row.sessionId) && visits.get(row.sessionId) === directoryOf(row)
+}
+
 export async function findSession(client, id) {
   const rawID = dshID(id)
   if (!rawID) return undefined
   const row = (await client.list()).find(row => row.sessionId === rawID)
-  if (!row) return
-  if (sameDirectory(directoryOf(row),client.cwd)) return row
-  if (visibleRoot(row) && opened.get(client)?.has(rawID) && opened.get(client).get(rawID) === directoryOf(row)) return row
+  if (row && accessible(client,row)) return row
 }
 
 export function sessionInfo(raw, location) {
@@ -146,7 +150,7 @@ export async function handleSession(ctx) {
     return true
   }
   if (path === '/api/session/active' && method === 'GET') {
-    const running = (await localSessions(client)).filter(row => row.running)
+    const running = (await client.list()).filter(row => row.running && accessible(client,row))
     json({ data: Object.fromEntries(running.map(row => [sessionID(row.sessionId), { type: 'running' }])) })
     return true
   }

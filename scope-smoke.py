@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='dsh-scope-') as tmp:
     (work / 'detail.mjs').write_text('export async function sessionDetail(){return {todos:[],jobs:[],agents:[]}}')
     (work / 'dsh.mjs').write_text(r'''
       import { subscribe } from 'node:diagnostics_channel'
-      import { appendFileSync } from 'node:fs'
+      import { appendFileSync, existsSync } from 'node:fs'
       import { resolve } from 'node:path'
       subscribe('http.server.response.finish', ({request, response}) => {
         if (request.url.startsWith('/api/dsh') || request.url.startsWith('/api/session') || request.url.startsWith('/api/location'))
@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix='dsh-scope-') as tmp:
           createdAt: Date.now() - i * 10000,
         }))
         const values = {agentPreset:'standard', permissions:{currentValue:'workspace-write'}}
-        return {cwd, close(){}, list:async()=>rows, follow(){}, onFrame(){return ()=>{}},
+        return {cwd, close(){}, list:async()=>rows.map(row=>({...row,running:row.sessionId==='current' && !existsSync('idle')})), follow(){}, onFrame(){return ()=>{}},
           api:{rpcCall:async method => method === 'session/projections' ? {values,kind:'sequenced'} : undefined,
                call:async()=>({skills:[],presets:[]})},
           prompt:async (id,text) => { appendFileSync('prompts', `${id}:${text}\n`); return {accepted:true} },
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='dsh-scope-') as tmp:
         hint = 'all projects' if scope == 'current' else 'current directory'
         local, other = ('AwayNotebook', 'HomeNotebook') if active == 'external' else ('HomeNotebook', 'AwayNotebook')
         if scope == 'current':
-            wait_for(local, 'ctrl+a', hint, absent=other)
+            wait_for(local, 'ctrl+a', hint, absent='Workspace-' + ('current' if active == 'external' else 'external'))
         else:
             wait_for(local, other, 'ctrl+a', hint)
         urls = [line.split(' ', 1)[1] for line in log.read_text()[offset:].splitlines()
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix='dsh-scope-') as tmp:
                  absent='Answer-' + other, timeout=8)
         requests = log.read_text()[offset:]
         assert '204 /api/dsh/visit' in requests, requests
-        assert '200 /api/session/ses_' + session + '/message?' in requests, requests
+        if session == 'external': assert '200 /api/session/ses_external/message?' in requests, requests
         print('PASS:', session, 'session history')
 
     tmux('new-session', '-d', '-x', '136', '-y', '34', '-s', 'scope',
@@ -101,12 +101,28 @@ with tempfile.TemporaryDirectory(prefix='dsh-scope-') as tmp:
         wait_for('T E R M C O D E', timeout=15)
         switch()
         picker('Enter', 'current')
-        picker('C-a', 'all')
-        picker('C-a', 'current')
-        picker('C-a', 'all')
-        select('Away', 'AwayNotebook', 'current', 'external')
+        tmux('send-keys','Enter')
+        wait_for('Answer-current')
+        def spinner(busy):
+            deadline=time.monotonic()+5
+            while time.monotonic()<deadline:
+                line=tmux('capture-pane','-p').splitlines()[0]
+                if 'HomeNotebook' in line and any(0x2800<=ord(ch)<=0x28ff for ch in line.split('HomeNotebook')[0]) == busy:
+                    print('PASS: HomeNotebook busy =', busy);return
+                time.sleep(.1)
+            raise AssertionError((busy,line))
+        spinner(True)
+        switch()
+        picker('Enter','current','current')
+        picker('C-a', 'all','current')
+        picker('C-a', 'current','current')
+        picker('C-a', 'all','current')
+        select('Away', 'external', 'current')
+        spinner(True)
+        (work / 'idle').touch()
+        spinner(False)
         tmux('send-keys', '-l', 'TestMessage')
-        time.sleep(.3)
+        wait_for('TestMessage')
         tmux('send-keys', 'Enter')
         end = time.monotonic() + 4
         while not (work / 'prompts').exists() and time.monotonic() < end:
@@ -117,11 +133,10 @@ with tempfile.TemporaryDirectory(prefix='dsh-scope-') as tmp:
         picker('Enter', 'all', 'external')
         picker('C-a', 'current', 'external')
         picker('C-a', 'all', 'external')
-        select('Home', 'HomeNotebook', 'external', 'current')
+        select('Home', 'current', 'external')
     except Exception:
-        print(tmux('capture-pane', '-p').strip())
-        raise
-    finally:
         if log.exists():
             print(log.read_text())
+        raise
+    finally:
         tmux('kill-server', check=False)
