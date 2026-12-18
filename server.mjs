@@ -21,11 +21,13 @@ const emptyLists = new Set(['command', 'integration', 'mcp/resource', 'mcp', 'sh
   'skill', 'reference'].map(name => `/api/${name}`))
 
 async function readBody(req) {
+  // Allow base64 expansion of the 20 MiB paste budget only for prompt submission.
+  const maxBytes = (/^\/api\/session\/[^/]+\/prompt$/.test(req.url.split('?')[0]) ? 30 : 8) * 1024 * 1024
   const chunks = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    if (size > 8 * 1024 * 1024) throw Object.assign(new Error('Request too large'), { status: 413 })
+    if (size > maxBytes) throw Object.assign(new Error('Request too large'), { status: 413 })
     chunks.push(chunk)
   }
   return size ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}

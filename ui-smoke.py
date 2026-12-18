@@ -5,7 +5,7 @@ root = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory(prefix='dsh-ui-') as tmp:
     work = Path(tmp)
     (work/'native-tools').symlink_to(root/'native-tools')
-    for module in ['controls.mjs','presets.mjs','skills.mjs','models.mjs']:shutil.copy(root/module,work/module)
+    for module in ['images.mjs','controls.mjs','presets.mjs','skills.mjs','models.mjs']:shutil.copy(root/module,work/module)
     for name in ['launcher','server','messages','sessions','permissions','questions','facts']:
         shutil.copy(root/(name+'.mjs'),work)
     (work/'dsh.mjs').write_text('''export async function connectDSH({cwd}) {

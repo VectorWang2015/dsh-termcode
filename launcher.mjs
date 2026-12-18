@@ -40,7 +40,8 @@ try {
   env.DSH_TERMCODE_ALIAS_FILE = aliasFile
   env.DSH_TERMCODE_PORT = new URL(values.base).port || '80'
   if (cwd !== process.cwd()) env.DSH_TERMCODE_CWD = cwd
-  for (const key of ['PATH', 'LANG', 'LC_ALL', 'TERM', 'COLORTERM', 'TERM_PROGRAM', 'NO_COLOR']) {
+  for (const key of ['PATH', 'LANG', 'LC_ALL', 'TERM', 'COLORTERM', 'TERM_PROGRAM', 'NO_COLOR',
+    'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'XDG_SESSION_TYPE', 'DISPLAY', 'XAUTHORITY']) {
     if (process.env[key] !== undefined) env[key] = process.env[key]
   }
   const args = ['--server', server.url]

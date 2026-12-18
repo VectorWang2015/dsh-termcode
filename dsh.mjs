@@ -85,13 +85,13 @@ export async function connectDSH({ base, token, cwd = process.cwd(), fetchImpl, 
       const { sessionId } = await api.call('session.create', { cwd: directory, ...(agentPreset && { agentPreset }) })
       return sessionId
     },
-    async prompt(sessionId, text, requestId) {
+    async prompt(sessionId, text, requestId, images = []) {
       // Ask the Host even when this session isn't followed. Never guess or
       // retry a mutating call if the state read or the receipt fails.
       const { running } = await api.rpcCall('session/state', { request: { sessionId } })
       return api.call('session.prompt', {
         sessionId, requestId, mode: running ? 'steer' : 'queue',
-        content: [{ type: 'text', text }], clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        content: [...(text.trim() ? [{ type: 'text', text }] : []), ...images], clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       })
     },
     cancel: sessionId => api.call('session.cancel', { sessionId }),

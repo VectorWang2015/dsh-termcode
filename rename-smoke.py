@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory(prefix='rename-smoke-') as temp:
     work=Path(temp)
     (work/'native-tools').symlink_to(root/'native-tools')
-    for module in ['controls.mjs','presets.mjs','skills.mjs','models.mjs']:shutil.copy(root/module,work/module)
+    for module in ['images.mjs','controls.mjs','presets.mjs','skills.mjs','models.mjs']:shutil.copy(root/module,work/module)
     for extra in ['facts.mjs','detail.mjs']:shutil.copy(root/extra,work/extra)
     for name in ['launcher','server','messages','sessions','permissions','questions']:
         src=root/(name+'.mjs')

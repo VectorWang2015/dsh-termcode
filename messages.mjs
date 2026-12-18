@@ -1,3 +1,4 @@
+import {promptParts} from './images.mjs'
 import {randomUUID} from 'node:crypto'
 import {sessionID, dshID, findSession} from './sessions.mjs'
 
@@ -10,7 +11,9 @@ const msgID = e => `msg_${e.seq ?? randomUUID()}`
 function user(e) {
   const m=e.data.message ?? e.data
   if (m.source?.kind!=='user') return
-  return {type:'user',id:msgID(e),text:textOf(m.content),time:{created:created(e)}}
+  const images = Array.isArray(m.content) ? m.content.filter(p=>p.type==='image') : []
+  const text = [textOf(m.content), ...images.map((_,i)=>`[Image ${i+1}]`)].filter(Boolean).join(' ')
+  return {type:'user',id:msgID(e),text,time:{created:created(e)}}
 }
 function assistant(text,id,t) {
   return {type:'assistant',id,agent:'build',model,content:[{type:'text',text}],tokens,finish:'stop',time:{created:t,completed:t}}
@@ -244,12 +247,13 @@ export async function handleMessages({req,url,client,body,json}) {
     // The OpenCode client reverses newest-first pages for display.
     json({data:rows.toReversed(),cursor:{}})
   } else if(action==='prompt' && req.method==='POST') {
-    if(typeof body?.text!=='string' || !body.text.trim() || body.files?.length || body.agents?.length) {json({message:'DSH bridge currently accepts plain text only'},400);return true}
+    const parts=promptParts(body ?? {})
+    if(parts.error){json({_tag:'InvalidRequestError',message:parts.error},400);return true}
     const {stream}=await bridge.open(id)
     const key=body.id ?? `msg_${randomUUID()}`
     stream.pending.add(key)
-    try {await client.prompt(id,body.text,key)} catch(err){stream.pending.delete(key);throw err}
-    json({data:{id:key,sessionID:sid,type:'user',time:{created:Date.now()},payload:{text:body.text},delivery:'steer'}})
+    try {await client.prompt(id,parts.text,key,...(parts.images.length ? [parts.images] : []))} catch(err){stream.pending.delete(key);throw err}
+    json({data:{id:key,sessionID:sid,type:'user',time:{created:Date.now()},payload:{text:body.text || '[Image]'},delivery:'steer'}})
   } else if(action==='inbox' && req.method==='GET') json({data:[],cursor:{}})
   else if(action==='wait') json({message:'Blocking wait is unavailable; use the native TUI event stream'},501)
   else return false

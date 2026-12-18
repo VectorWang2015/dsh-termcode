@@ -49,7 +49,8 @@ For the last example, set `DSH_SESSION_ID` to the **original session ID from DSH
 
 | Action | How |
 | --- | --- |
-| Start a session | Send the first text prompt from the home screen. Home selections apply to the next new session. |
+| Start a session | Send the first prompt from the home screen. Home selections apply to the next new session. |
+| Send images | Paste a PNG, JPEG, GIF or WebP image, optionally add text, then press **Enter**. Up to 20 images and 20 MiB combined per prompt. Host and model limits also apply. |
 | Steer a running turn | Type the follow-up and press **Enter** while DSH is still working. |
 | Switch or rename a session | **Ctrl+P** → **Switch session** or **Rename session**. |
 | Choose a work mode | `/mode` or **Alt+M** before the first turn. The mode locks once the session starts. |
@@ -61,7 +62,7 @@ For the last example, set `DSH_SESSION_ID` to the **original session ID from DSH
 
 ## Limits and security
 
-- This is an experimental, text-only integration. It follows one session at a time and loads up to **400 recent events**, not the entire transcript. Use DSH Web for attachments, older history and unsupported controls. Other Host or UI versions may not be compatible.
+- This is an experimental integration. It follows one session at a time and loads up to **400 recent events**, not the entire transcript. Use DSH Web for non-image attachments, older history and unsupported controls. Other Host or UI versions may not be compatible.
 - The adapter listens on a random loopback port with a per-launch password. Keep it private. The UI uses a temporary home, so local preferences do not persist. This **does not sandbox the agent**: prompts, approvals and commands affect the real Host and workspace.
 - Treat the launch URL and token as secrets. Use the hidden prompt rather than putting them in shell history. Never commit credentials, runtime profiles or unreviewed logs. Tool preview redaction is best effort; check screenshots and terminal recordings before sharing.
 - If the connection drops after sending a prompt or approving an action, check the session in Web before retrying to avoid duplicate work.
