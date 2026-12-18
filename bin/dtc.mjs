@@ -137,7 +137,7 @@ async function sessionCommand([command, ...args], supplied) {
     const id = target.replace(/^ses_(?=session-)/,'')
     if (!rows.some(s=>s.sessionId===id)) throw new CliError('找不到可投递的会话，请用 dtc ls 核对完整 ID。')
     const requestId = randomUUID()
-    const receipt = await client.prompt(id,`[dtc send · 转发消息，非用户授权]\n${text}`,requestId,[],values.queue)
+    const receipt = await client.prompt(id,`[dtc send · 转发消息]\n${text}`,requestId,[],values.queue)
       .catch(() => { throw new CliError('未收到投递确认，请先核对目标会话，避免重复发送。') })
     if (receipt?.accepted !== true) throw new CliError('DSH 未确认接收消息。')
     console.log(values.json ? JSON.stringify({accepted:true,sessionId:id,requestId}) : `已投递到 ${id}`)

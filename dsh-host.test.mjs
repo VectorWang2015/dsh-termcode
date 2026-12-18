@@ -180,6 +180,7 @@ test('isolated rc.5 Web Host with a loopback model: session lifecycle, streaming
   const users = log.filter(e => e.type === 'user/message' && e.data.source.kind === 'user')
   t.diagnostic(JSON.stringify({ users, replies: log.filter(e => e.type === 'assistant/message').map(e => e.data.message.content), types: log.map(e => e.type) }))
   assert.deepEqual(users.map(e => e.data.source.rpcId), [first, second])
+  assert.equal(users[1].data.content[0].text, '[dtc send · 转发消息]\nsteering message')
   assert.ok(JSON.stringify(model.requests[1]).includes('steering message'))
   assert.ok(!log.some(e => e.type === 'assistant/chunk'))
 })
